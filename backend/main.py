@@ -1,13 +1,14 @@
 from contextlib import asynccontextmanager
+from typing import Literal
+from fastapi import FastAPI, Query
 
-from fastapi import FastAPI
 
 from services.system_monitor import SystemMonitor
-
+from services.process_monitor import ProcessMonitor 
 
 # Create one monitoring service for this application process.
 monitor = SystemMonitor(sample_interval=1.0)
-
+process_monitor = ProcessMonitor()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -16,7 +17,7 @@ async def lifespan(app: FastAPI):
 
     yield
 
-    # Shutdown: stop the monitoring task.
+    # Shutdown: stop the monitoring task
     await monitor.stop()
 
 
@@ -40,3 +41,17 @@ async def health_check():
 @app.get("/system/metrics")
 async def get_system_metrics():
     return monitor.get_metrics()
+
+@app.get("/processes")
+def get_processes(
+    name: str | None = None,
+    sort_by: Literal["memory", "name"] = "memory",
+    order: Literal["asc", "desc"] = "desc",
+    limit: int = Query(default=100, ge=1, le=500)
+):
+    return process_monitor.get_processes(
+        name=name,
+        sort_by=sort_by,
+        order=order,
+        limit=limit
+    )
