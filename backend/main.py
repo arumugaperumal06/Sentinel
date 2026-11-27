@@ -16,10 +16,10 @@ async def lifespan(app: FastAPI):
 
     # Startup: start both monitoring services.
     await monitor.start()
+    await process_monitor.start()
 
     try:
-        await process_monitor.start()
-
+        
         yield
 
     finally:
@@ -61,3 +61,7 @@ def get_processes(
         order=order,
         limit=limit
     )
+
+@app.get("/processes/tree")
+def get_process_tree():
+    return process_monitor.get_process_tree()

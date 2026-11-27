@@ -292,3 +292,42 @@ class ProcessMonitor:
             response["last_error"] = self._last_error
 
         return response
+    
+    def get_process_tree(self):
+
+        nodes = {}
+
+        # Create a node for every collected process.
+        for process in self._latest_processes:
+            pid = process.get("pid")
+
+            if pid is None:
+                continue
+
+            nodes[pid] = {
+                **process,
+                "children": []
+            }
+
+        roots = []
+
+        # Connect each process to its parent.
+        for pid, node in nodes.items():
+
+            parent_pid = node.get("ppid")
+            parent = nodes.get(parent_pid)
+
+            if parent is not None and parent_pid != pid:
+                parent["children"].append(node)
+            else:
+                roots.append(node)
+
+        return {
+            "status": (
+                "ok" if self._sampled_at is not None else "starting"
+            ),
+            "sampled_at": self._sampled_at,
+            "total_processes": len(nodes),
+            "root_processes": len(roots),
+            "processes": roots
+        }
