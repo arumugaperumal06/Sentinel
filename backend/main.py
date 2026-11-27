@@ -10,16 +10,22 @@ from services.process_monitor import ProcessMonitor
 monitor = SystemMonitor(sample_interval=1.0)
 process_monitor = ProcessMonitor()
 
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Startup: begin collecting system metrics.
+
+    # Startup: start both monitoring services.
     await monitor.start()
 
-    yield
+    try:
+        await process_monitor.start()
 
-    # Shutdown: stop the monitoring task
-    await monitor.stop()
+        yield
 
+    finally:
+        # Shutdown: clean up both services.
+        await process_monitor.stop()
+        await monitor.stop()
 
 # Create the FastAPI application.
 app = FastAPI(
@@ -45,9 +51,9 @@ async def get_system_metrics():
 @app.get("/processes")
 def get_processes(
     name: str | None = None,
-    sort_by: Literal["memory", "name"] = "memory",
+    sort_by: Literal["memory", "name", "cpu"] = "memory",
     order: Literal["asc", "desc"] = "desc",
-    limit: int = Query(default=100, ge=1, le=500)
+    limit: int | None = Query(default=None, ge=1, le=1000)
 ):
     return process_monitor.get_processes(
         name=name,
